@@ -1,0 +1,16 @@
+{
+  "name": "smart-earn-bd",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "smart-earn-bd",
+      "database_id": "34a72888-584c-48d4-8561-4d014fc980fa"
+    }
+  ],
+  "vars": {
+    "BOT_USERNAME": "SmartEarnBD99_bot"
+  }
+}

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Smart Earn BD — Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#15803d;--g2:#22c55e;--soft:#ecfdf3;--line:#d6ecde;--ink:#10281a;--mute:#5b7566;--red:#dc2626;--bg:#f3f8f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Hind Siliguri',system-ui,sans-serif;font-size:14.5px}
+button{font-family:inherit;cursor:pointer;border:0}
+input,select,textarea{font-family:inherit;font-size:14.5px}
+.top{background:linear-gradient(160deg,var(--g2),var(--g));color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+.top b{font-size:17px}.top button{margin-left:auto;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:6px 12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:48px;z-index:4}
+.tabs button{flex:none;padding:7px 14px;border-radius:99px;background:var(--soft);color:var(--g);font-weight:600}
+.tabs button.on{background:var(--g);color:#fff}
+main{max-width:980px;margin:0 auto;padding:14px 12px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h3{margin:0 0 10px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.st{background:var(--soft);border-radius:12px;padding:10px}.st b{display:block;font-size:20px;color:var(--g)}.st span{font-size:12.5px;color:var(--mute)}
+.btn{padding:8px 14px;border-radius:10px;background:var(--g);color:#fff;font-weight:600}
+.btn.sm{padding:5px 10px;font-size:13px}.btn.red{background:var(--red)}.btn.gray{background:#e5e7eb;color:#222}.btn.gold{background:#f59e0b;color:#3b2200}
+.in{width:100%;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+textarea.in{min-height:70px;font-family:ui-monospace,monospace;font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tbl{width:100%;border-collapse:collapse}.tbl th,.tbl td{padding:8px 6px;border-bottom:1px solid #edf5f0;text-align:left;vertical-align:top}
+.tbl th{font-size:12.5px;color:var(--mute);font-weight:600}
+.wrapx{overflow-x:auto}
+.tag{font-size:12px;padding:2px 9px;border-radius:99px;background:#e5e7eb;font-weight:600;white-space:nowrap}
+.tag.pending,.tag.approved{background:#fef3c7;color:#92400e}.tag.paid,.tag.valid,.tag.on{background:#dcfce7;color:#166534}.tag.rejected,.tag.invalid,.tag.ban{background:#fee2e2;color:#991b1b}
+.pos{color:var(--g);font-weight:700}.neg{color:var(--red);font-weight:700}.mute{color:var(--mute);font-size:12.5px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:18px 10px}
+.modal>div{background:#fff;border-radius:16px;width:100%;max-width:760px;padding:16px}
+.login{max-width:340px;margin:18vh auto;text-align:center}
+.f{display:grid;grid-template-columns:1fr;gap:4px;margin-bottom:10px}
+.f label{font-weight:600}.f small{color:var(--mute)}
+.sw{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px dashed var(--line)}
+.sw input{width:22px;height:22px;accent-color:var(--g)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#10281a;color:#fff;padding:10px 16px;border-radius:10px;z-index:50;opacity:0;transition:.2s;pointer-events:none;max-width:90%}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="root"></div><div id="modal"></div><div id="toast"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (p) => '৳' + (Number(p) / 100).toFixed(2);
+const when = (t) => (t ? new Date(t * 1000).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); };
+let TOKEN = sessionStorage.getItem('sebd_admin') || '', TAB = 'dash', USERQ = '', WDS = 'pending', RFS = '';
+
+async function api(path, body) {
+  const r = await fetch('/api/admin' + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + TOKEN }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== '/login') { logout(); throw new Error('session'); }
+  if (!r.ok) throw new Error(j.error || 'error');
+  return j;
+}
+const logout = () => { TOKEN = ''; sessionStorage.removeItem('sebd_admin'); loginView(); };
+const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { if (e.message !== 'session') toast('Error: ' + e.message); } };
+
+function loginView() {
+  $('#root').innerHTML = `<div class="login card"><h3>Smart Earn BD — Admin</h3><input class="in" id="pw" type="password" placeholder="Admin password" autocomplete="current-password"><button class="btn" id="go" style="width:100%;margin-top:10px">Login</button></div>`;
+  const go = guard(async () => { const r = await api('/login', { password: $('#pw').value }); TOKEN = r.token; sessionStorage.setItem('sebd_admin', TOKEN); shell(); });
+  $('#go').onclick = go; $('#pw').onkeydown = (e) => e.key === 'Enter' && go();
+}
+function shell() {
+  const T = [['dash', 'Dashboard'], ['users', 'Users'], ['wd', 'Withdrawals'], ['ref', 'Referrals'], ['set', 'Settings'], ['logs', 'Logs']];
+  $('#root').innerHTML = `<div class="top"><b>Smart Earn BD</b><span class="mute" style="color:#d9fbe6">Admin</span><button id="lo">Logout</button></div><div class="tabs">${T.map(([k, l]) => `<button data-t="${k}" class="${TAB === k ? 'on' : ''}">${l}</button>`).join('')}</div><main id="main"></main>`;
+  $('#lo').onclick = logout;
+  document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => { TAB = b.dataset.t; shell(); }));
+  guard(({ dash, users, wd, ref, set, logs })[TAB === 'dash' ? 'dash' : TAB] || (() => {}))();
+}
+const views = {};
+function mount(fn) { return guard(fn); }
+
+// ---------- Dashboard ----------
+async function dash() {
+  const s = await api('/stats');
+  const wd = Object.fromEntries(s.withdrawals.map((w) => [w.status, w]));
+  const b = (k, l) => `<div class="st"><b>${k}</b><span>${l}</span></div>`;
+  $('#main').innerHTML = `<div class="card"><h3>Overview</h3><div class="grid">
+    ${b(s.users, 'Total users')}${b(s.active_24h, 'Active (24h)')}${b(s.banned, 'Banned')}${b(s.ad_views, 'Total ad views')}
+    ${b(money(s.ad_rewards_paid), 'Ad rewards paid to users')}${b(money(s.ad_revenue_est), 'Est. ad revenue*')}${b(money(s.total_user_earnings), 'Total user earnings')}${b(money(s.user_balances), 'Users’ balances (owed)')}</div>
+    <div class="mute" style="margin-top:8px">*Estimate = ad views × “ad_revenue_per_view” in Settings. Check your real revenue in the ad network dashboard.</div></div>
+  <div class="card"><h3>Withdrawals</h3><div class="grid">${['pending', 'approved', 'paid', 'rejected'].map((k) => b(`${wd[k]?.c || 0} · ${money(wd[k]?.s || 0)}`, k)).join('')}</div></div>`;
+}
+
+// ---------- Users ----------
+async function users() {
+  $('#main').innerHTML = `<div class="card"><div class="row"><input class="in" id="q" placeholder="Search by Telegram ID, username or name" value="${esc(USERQ)}" style="flex:1"><button class="btn" id="sq">Search</button></div></div><div class="card wrapx" id="ul">Loading…</div>`;
+  const run = mount(async () => {
+    USERQ = $('#q').value.trim();
+    const r = await api('/users?q=' + encodeURIComponent(USERQ));
+    $('#ul').innerHTML = `<table class="tbl"><tr><th>User</th><th>Balance</th><th>Ads</th><th>Status</th><th></th></tr>${r.items.map((u) => `<tr><td><b>${esc(u.first_name)}</b><br><span class="mute">${u.id}${u.username ? ' · @' + esc(u.username) : ''}</span></td><td>${money(u.balance)}<br><span class="mute">earned ${money(u.total_earned)}</span></td><td>${u.ad_views}</td><td>${u.banned ? '<span class="tag ban">banned</span>' : u.disabled ? '<span class="tag ban">disabled</span>' : '<span class="tag on">active</span>'}${u.channel_verified ? '' : '<br><span class="mute">not verified</span>'}</td><td><button class="btn sm" data-u="${u.id}">Open</button></td></tr>`).join('') || '<tr><td colspan=5 class="mute">No users</td></tr>'}</table>`;
+    document.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => userModal(b.dataset.u)));
+  });
+  $('#sq').onclick = run; $('#q').onkeydown = (e) => e.key === 'Enter' && run(); run();
+}
+const closeModal = () => ($('#modal').innerHTML = '');
+async function userModal(id) {
+  const d = await api('/user?id=' + id), u = d.user;
+  $('#modal').innerHTML = `<div class="modal"><div>
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(u.first_name)} <span class="mute">#${u.id}</span></h3><button class="btn sm gray" id="cm">Close</button></div>
+    <div class="grid" style="margin:10px 0"><div class="st"><b>${money(u.balance)}</b><span>Balance</span></div><div class="st"><b>${money(u.total_earned)}</b><span>Total earned</span></div><div class="st"><b>${d.ad_count}</b><span>Ads · ${money(d.ad_earned)}</span></div><div class="st"><b>${d.referrals.length}</b><span>Referrals</span></div></div>
+    <div class="row" style="margin-bottom:10px">${[['ban', 'Ban', 'red', !u.banned], ['unban', 'Unban', '', u.banned], ['disable', 'Disable account', 'gray', !u.disabled], ['enable', 'Enable account', '', u.disabled]].filter((x) => x[3]).map((x) => `<button class="btn sm ${x[2]}" data-a="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <div class="card"><h3>Adjust balance</h3><div class="row"><select class="in" id="bm" style="width:120px"><option value="add">Add</option><option value="deduct">Deduct</option></select><input class="in" id="ba" type="number" step="0.01" placeholder="Amount (BDT)" style="width:150px"><input class="in" id="br" placeholder="Reason (required)" style="flex:1;min-width:150px"><button class="btn" id="bg">Apply</button></div></div>
+    <div class="card wrapx"><h3>Transactions</h3><table class="tbl">${d.transactions.map((t) => `<tr><td>${when(t.created_at)}</td><td>${esc(t.type)}<br><span class="mute">${esc(t.note)}</span></td><td class="${t.amount >= 0 ? 'pos' : 'neg'}">${t.amount >= 0 ? '+' : '−'}${money(Math.abs(t.amount))}</td><td class="mute">${money(t.balance_after)}</td></tr>`).join('') || '<tr><td class="mute">None</td></tr>'}</table></div>
+    <div class="card wrapx"><h3>Referral history</h3><table class="tbl">${d.referrals.map((r) => `<tr><td>${esc(r.first_name)} <span class="mute">#${r.id}</span></td><td><span class="tag ${r.ref_status}">${r.ref_status}</span></td><td>${when(r.created_at)}</td></tr>`).join('') || '<tr><td class="mute">None</td></tr>'}</table></div>
+    <div class="card wrapx"><h3>Withdrawals</h3><table class="tbl">${d.withdrawals.map((w) => `<tr><td>#${w.id} ${esc(w.method)}<br><span class="mute">${esc(w.number)}</span></td><td>${money(w.amount)}<br><span class="mute">fee ${money(w.fee)}</span></td><td><span class="tag ${w.status}">${w.status}</span></td><td>${when(w.created_at)}</td></tr>`).join('') || '<tr><td class="mute">None</td></tr>'}</table></div>
+  </div></div>`;
+  $('#cm').onclick = closeModal;
+  document.querySelectorAll('#modal [data-a]').forEach((b) => (b.onclick = mount(async () => { await api('/user/action', { id: u.id, action: b.dataset.a }); toast('Done'); await userModal(id); if (TAB === 'users') users(); })));
+  $('#bg').onclick = mount(async () => {
+    const reason = $('#br').value.trim(), amount = Number($('#ba').value);
+    if (!reason || !(amount > 0)) return toast('Amount and reason are required');
+    if (!confirm(`${$('#bm').value === 'add' ? 'Add' : 'Deduct'} ৳${amount} for user ${u.id}?`)) return;
+    await api('/user/balance', { id: u.id, mode: $('#bm').value, amount, reason }); toast('Balance updated'); await userModal(id);
+  });
+}
+
+// ---------- Withdrawals ----------
+async function wd() {
+  $('#main').innerHTML = `<div class="card"><div class="row">${['pending', 'approved', 'paid', 'rejected', ''].map((s) => `<button class="btn sm ${WDS === s ? '' : 'gray'}" data-s="${s}">${s || 'all'}</button>`).join('')}</div></div><div class="card wrapx" id="wl">Loading…</div>`;
+  document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { WDS = b.dataset.s; wd(); }));
+  await mount(async () => {
+    const r = await api('/withdrawals?status=' + WDS);
+    $('#wl').innerHTML = r.items.map((w) => `<div style="border-bottom:1px solid #edf5f0;padding:12px 0"><div class="row" style="justify-content:space-between"><b>#${w.id} · ${esc(w.first_name)} <span class="mute">(${w.user_id})</span></b><span class="tag ${w.status}">${w.status}</span></div><div style="margin:6px 0"><b>${esc(w.method)}</b> → ${esc(w.number)}<br>Send: <b>${money(w.amount)}</b> <span class="mute">· fee ${money(w.fee)} · held ${money(w.total)} · ${when(w.created_at)}</span>${w.admin_note ? `<br><span class="mute">Note: ${esc(w.admin_note)}</span>` : ''}</div>${['pending', 'approved'].includes(w.status) ? `<div class="row">${w.status === 'pending' ? `<button class="btn sm gold" data-w="${w.id}" data-a="approve">Approve</button>` : ''}<button class="btn sm" data-w="${w.id}" data-a="paid">Mark paid</button><button class="btn sm red" data-w="${w.id}" data-a="reject">Reject</button></div>` : ''}</div>`).join('') || '<div class="mute">No requests</div>';
+    document.querySelectorAll('[data-w]').forEach((b) => (b.onclick = mount(async () => {
+      const a = b.dataset.a, note = a === 'reject' ? prompt('Reason for rejection (optional):') : '';
+      if (note === null) return;
+      if (!confirm(`${a.toUpperCase()} withdrawal #${b.dataset.w}?`)) return;
+      await api('/withdrawals/action', { id: Number(b.dataset.w), action: a, note: note || '' }); toast('Updated'); wd();
+    })));
+  })();
+}
+
+// ---------- Referrals ----------
+async function ref() {
+  $('#main').innerHTML = `<div class="card"><div class="row">${['', 'pending', 'valid', 'invalid'].map((s) => `<button class="btn sm ${RFS === s ? '' : 'gray'}" data-s="${s}">${s || 'all'}</button>`).join('')}</div></div><div id="rs"></div>`;
+  document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { RFS = b.dataset.s; ref(); }));
+  await mount(async () => {
+    const r = await api('/referrals?status=' + RFS);
+    const sm = Object.fromEntries(r.summary.map((x) => [x.s, x.c]));
+    $('#rs').innerHTML = `<div class="card"><div class="grid"><div class="st"><b>${sm.valid || 0}</b><span>Valid</span></div><div class="st"><b>${sm.pending || 0}</b><span>Pending</span></div><div class="st"><b>${sm.invalid || 0}</b><span>Invalid / fake</span></div></div></div>
+    ${r.suspicious_networks.length ? `<div class="card"><h3>Suspicious: many accounts on one network</h3><div class="mute">${r.suspicious_networks.map((n) => `${esc(n.ip_hash)} → ${n.c} accounts`).join('<br>')}</div></div>` : ''}
+    <div class="card wrapx"><table class="tbl"><tr><th>Invited user</th><th>Referrer</th><th>Ads</th><th>Status</th><th>Set</th></tr>${r.items.map((x) => `<tr><td>${esc(x.first_name)}<br><span class="mute">#${x.id} · ${when(x.created_at)}</span></td><td>${x.referrer_id}</td><td>${x.ad_views}</td><td><span class="tag ${x.ref_status}">${x.ref_status}</span></td><td><select class="in" data-r="${x.id}" style="width:100px">${['pending', 'valid', 'invalid'].map((s) => `<option ${s === x.ref_status ? 'selected' : ''}>${s}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan=5 class="mute">None</td></tr>'}</table><div class="mute" style="margin-top:8px">Changing a status here does not pay a referral reward; it only changes whether it counts toward the withdrawal requirement.</div></div>`;
+    document.querySelectorAll('[data-r]').forEach((s) => (s.onchange = mount(async () => { await api('/referral/status', { user_id: Number(s.dataset.r), status: s.value }); toast('Saved'); })));
+  })();
+}
+
+// ---------- Settings ----------
+const GROUPS = [
+  ['Switches', ['maintenance', 'earning_enabled', 'ads_enabled', 'referral_enabled', 'withdraw_enabled']],
+  ['Advertisement', ['ad_provider', 'ad_zone', 'ad_reward', 'ad_daily_limit', 'ad_min_seconds', 'ad_cooldown', 'ad_require_postback', 'ad_revenue_per_view']],
+  ['Referral', ['ref_reward', 'ref_min_ads']],
+  ['Withdrawal', ['min_withdraw', 'max_withdraw', 'min_valid_refs', 'fee_table', 'fee_tiers', 'withdraw_limits', 'methods']],
+  ['Links', ['channel', 'channel_link', 'support_link']],
+];
+const HELP = {
+  maintenance: 'Maintenance mode (users see a maintenance screen)', earning_enabled: 'Earning system', ads_enabled: 'Advertisement system', referral_enabled: 'Referral system', withdraw_enabled: 'Withdrawal system',
+  ad_provider: 'Ad provider name (monetag)', ad_zone: 'Ad zone ID from your ad network', ad_reward: 'Reward per ad (BDT)', ad_daily_limit: 'Max ads per user per day', ad_min_seconds: 'Minimum seconds before a reward is accepted', ad_cooldown: 'Seconds between two ads', ad_require_postback: 'Require provider server postback before paying (1 = yes)', ad_revenue_per_view: 'Your estimated revenue per ad view (BDT) — dashboard estimate only',
+  ref_reward: 'Reward per valid referral (BDT)', ref_min_ads: 'Ads an invited user must watch for the referral to become valid',
+  min_withdraw: 'Minimum withdrawal (BDT)', max_withdraw: 'Maximum withdrawal (BDT)', min_valid_refs: 'Minimum valid referrals needed to withdraw',
+  fee_table: 'Fee per exact amount, JSON: {"20":5,"55":5}', fee_tiers: 'Fee for other amounts, JSON: [[maxAmount, fee], …]', withdraw_limits: 'Max PAID withdrawals per amount, JSON: {"20":2} (0 or missing = unlimited)', methods: 'Payment methods, JSON: ["bkash","nagad","recharge"]',
+  channel: 'Official channel for verification: @username or numeric ID (bot must be channel admin). Empty = no gate', channel_link: 'Channel join link (https://t.me/…)', support_link: 'Support link (https://t.me/…)',
+};
+async function set() {
+  const { settings: S, defaults: D } = await api('/settings');
+  const field = (k) => {
+    const d = D[k], v = S[k], h = `<small>${esc(HELP[k] || '')}</small>`;
+    if (['maintenance', 'earning_enabled', 'ads_enabled', 'referral_enabled', 'withdraw_enabled'].includes(k)) return `<div class="sw"><div><b>${k}</b><br>${h}</div><input type="checkbox" data-k="${k}" data-type="bool" ${v ? 'checked' : ''}></div>`;
+    if (typeof d === 'object') return `<div class="f"><label>${k}</label>${h}<textarea class="in" data-k="${k}" data-type="json">${esc(JSON.stringify(v))}</textarea></div>`;
+    return `<div class="f"><label>${k}</label>${h}<input class="in" data-k="${k}" data-type="${typeof d === 'number' ? 'num' : 'str'}" value="${esc(v)}"></div>`;
+  };
+  $('#main').innerHTML = GROUPS.map(([t, ks]) => `<div class="card"><h3>${t}</h3>${ks.map(field).join('')}</div>`).join('') +
+    `<div class="row"><button class="btn" id="save">Save settings</button><button class="btn gold" id="setup">Connect Telegram bot (webhook + menu button)</button></div><div class="mute" style="margin-top:8px">Run “Connect Telegram bot” once after deploying, and again if you change your domain.</div>`;
+  $('#save').onclick = mount(async () => {
+    const out = {};
+    for (const el of document.querySelectorAll('[data-k]')) {
+      const t = el.dataset.type, k = el.dataset.k;
+      if (t === 'bool') out[k] = el.checked ? 1 : 0;
+      else if (t === 'num') out[k] = Number(el.value);
+      else if (t === 'json') { try { out[k] = JSON.parse(el.value); } catch { return toast('Invalid JSON in ' + k); } }
+      else out[k] = el.value;
+    }
+    await api('/settings', { settings: out }); toast('Settings saved');
+  });
+  $('#setup').onclick = mount(async () => { const r = await api('/setup', {}); toast(r.webhook.ok && r.menu_button.ok ? 'Bot connected ✅' : 'Telegram said: ' + (r.webhook.description || r.menu_button.description || 'failed')); });
+}
+
+// ---------- Logs ----------
+async function logs() {
+  const r = await api('/logs');
+  $('#main').innerHTML = `<div class="card wrapx"><h3>Admin activity log</h3><table class="tbl">${r.items.map((l) => `<tr><td>${when(l.created_at)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.detail)}</td></tr>`).join('') || '<tr><td class="mute">Empty</td></tr>'}</table></div>`;
+}
+
+// shell() looks up the view by name
+Object.assign(window, { dash, users, wd, ref, set, logs });
+TOKEN ? shell() : loginView();
+</script>
+</body>
+</html>
